@@ -15,8 +15,6 @@ import json
 import os
 import sys
 import tempfile
-import cv2
-import numpy as np
 from fastapi import FastAPI, File, Form, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
@@ -28,12 +26,23 @@ if BACKEND_DIR not in sys.path:
     sys.path.insert(0, BACKEND_DIR)
 SITE_DIR = os.path.dirname(BACKEND_DIR)
 
-from cv_engine import (
-    auto_orient_upright,
-    decode_image_bytes,
-    enhance_portrait_clahe,
-    render_studio_mp4,
-)
+# Lazy/safe CV import so the web app never crashes with 500 if a serverless host lacks native libs
+CV_IMPORT_ERROR = None
+try:
+    import cv2
+    import numpy as np
+    from cv_engine import (
+        auto_orient_upright,
+        decode_image_bytes,
+        enhance_portrait_clahe,
+        render_studio_mp4,
+    )
+    CV_READY = True
+except Exception as exc:
+    cv2 = None
+    np = None
+    CV_READY = False
+    CV_IMPORT_ERROR = str(exc)
 
 app = FastAPI(title="Halftone Eyes Studio — Hybrid Python CV API", version="1.0.0")
 app.add_middleware(
@@ -46,6 +55,11 @@ app.add_middleware(
 
 @app.get("/api/health")
 def health():
+    if not CV_READY:
+        return JSONResponse(
+            {"status": "unavailable", "engine": "Browser Mode", "detail": CV_IMPORT_ERROR},
+            status_code=503,
+        )
     return {
         "status": "ok",
         "engine": "Python OpenCV + NumPy",
@@ -62,6 +76,8 @@ async def enhance_image(
     sharpness: float = Form(1.35),
     auto_rotate: bool = Form(True),
 ):
+    if not CV_READY:
+        return JSONResponse({"error": f"Python CV engine unavailable: {CV_IMPORT_ERROR}"}, status_code=503)
     try:
         raw = await file.read()
         bgr = decode_image_bytes(raw)
@@ -102,6 +118,8 @@ async def render_mp4(
     fg_hex: str = Form("#f2efe8"),
     invert: bool = Form(False),
 ):
+    if not CV_READY:
+        return JSONResponse({"error": f"Python CV engine unavailable: {CV_IMPORT_ERROR}"}, status_code=503)
     def hex_to_rgb(h: str) -> tuple[int, int, int]:
         h = h.lstrip("#")
         return (int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)) if len(h) == 6 else (242, 239, 232)
@@ -143,8 +161,17 @@ async def render_mp4(
         return JSONResponse({"error": str(exc)}, status_code=400)
 
 
-# Serve static frontend files cleanly from parent folder
-app.mount("/", StaticFiles(directory=SITE_DIR, html=True), name="static")
+# Serve explicit root index.html + static assets cleanly
+@app.get("/")
+def serve_root():
+    index_path = os.path.join(SITE_DIR, "index.html")
+    if os.path.isfile(index_path):
+        return FileResponse(index_path, media_type="text/html")
+    return JSONResponse({"status": "ok", "message": "Halftone Eyes Studio API"})
+
+
+if os.path.isdir(SITE_DIR):
+    app.mount("/", StaticFiles(directory=SITE_DIR, html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn
