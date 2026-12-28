@@ -256,6 +256,7 @@ const state = {
   headMotion: true,
   hairStrands: true,
   editingEyes: false,
+  eyesActive: true,
   webcamActive: false,
   mouseX: 0,
   mouseY: 0,
@@ -497,7 +498,7 @@ function rebuildBaseGray() {
   baseGrayCtx.putImageData(srcImg, 0, 0);
 
   // Sample real side-lit skin brightness for each closed eyelid
-  for (const eye of state.eyes) {
+  for (const eye of state.eyesActive ? state.eyes : []) {
     if (!eye.upperPts || !eye.lowerPts) {
       const c = buildDefaultContours(eye);
       eye.upperPts = c.upper; eye.lowerPts = c.lower;
@@ -586,8 +587,9 @@ async function detectAndCropEyes(img) {
         { cx: 390, cy: 368, r: 58, halfW: 125, halfH: 48, tilt: 0, sclera: 218, lidLum: 190, shiftX: 40, shiftY: 11 },
         { cx: 918, cy: 368, r: 58, halfW: 125, halfH: 48, tilt: 0, sclera: 218, lidLum: 190, shiftX: 40, shiftY: 11 },
       ];
+      state.eyesActive = false; // Never draw fake eyes on the forehead if detection failed!
       rebuildBaseGray();
-      setStatus("Could not auto-detect (very tight crop or heavy angle) — use 'Rotate 90°' or 'Adjust Eyes'.", true);
+      setStatus("Could not auto-detect — photo shown as-is. Tap 'Adjust Eyes' to add moving eyes.", true);
       replayIntro();
       return;
     }
@@ -632,12 +634,14 @@ async function detectAndCropEyes(img) {
     const eL = mkEye(lOuter, lInner, lTop, lBot, lIris, L_UPPER, L_LOWER);
     const eR = mkEye(rInner, rOuter, rTop, rBot, rIris, R_UPPER, R_LOWER);
     state.eyes = eL.cx <= eR.cx ? [eL, eR] : [eR, eL];
+    state.eyesActive = true;
     drawCoverToSource(sourceEl, { x: cropX, y: cropY, w: cropW, h: cropH });
     setStatus(usedDeg === 0 ? "✓ Eyes auto-detected & cropped!" : `✓ Auto-rotated ${usedDeg}° & detected both eyes!`);
   } catch (err) {
     console.warn("Auto-detection error:", err);
     drawCoverToSource(img);
-    setStatus("Offline/fallback mode — click 'Adjust Eyes' to fine-tune.", true);
+    state.eyesActive = false;
+    setStatus("Auto-detection offline — photo shown as-is. Tap 'Adjust Eyes' to add moving eyes.", true);
   }
   replayIntro();
 }
@@ -649,6 +653,7 @@ function loadSampleEyes() {
   img.onload = () => {
     state.rawImage = img;
     state.eyes = structuredClone(SAMPLE_EYES);
+    state.eyesActive = true;
     drawCoverToSource(img);
     setStatus("Sample eyes loaded");
     replayIntro();
@@ -774,7 +779,7 @@ function composeFrame(tSec) {
   }
   compCtx.drawImage(baseGrayCanvas, 0, 0);
 
-  for (const eye of state.eyes) {
+  for (const eye of state.eyesActive ? state.eyes : []) {
     const up = eye.upperPts || buildDefaultContours(eye).upper;
     const lo = eye.lowerPts || buildDefaultContours(eye).lower;
     const nPts = Math.min(up.length, lo.length);
@@ -1552,6 +1557,7 @@ editEyesBtn.addEventListener("click", () => {
 });
 doneEditBtn.addEventListener("click", () => {
   state.editingEyes = false;
+  state.eyesActive = true; // Enable moving eyes once the user finishes positioning them
   overlayHud.classList.add("hidden");
   rebuildBaseGray();
 });
