@@ -1,7 +1,0 @@
-[project]
-name = "halftone-eyes-studio"
-version = "1.0.0"
-requires-python = ">=3.10"
-
-[tool.vercel]
-entrypoint = "backend.server:app"

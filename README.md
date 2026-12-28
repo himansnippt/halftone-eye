@@ -32,10 +32,10 @@ halftone_eyes_website/
 ├── app.js              # Canvas engine, eye tracking, presets & exports
 ├── sample_eyes.jpg     # Built-in calibrated sample portrait
 ├── vercel.json         # Static deployment config for Vercel
-├── requirements.txt    # Python backend dependencies
 ├── assets/
 │   └── preview.jpg     # Studio preview screenshot
 └── backend/
+    ├── requirements.txt # Python backend dependencies
     ├── server.py       # FastAPI hybrid server + static file host
     └── cv_engine.py    # OpenCV + NumPy CLAHE, denoise & MP4 renderer
 ```
@@ -45,7 +45,7 @@ halftone_eyes_website/
 ### Option A — Full Hybrid Mode (Frontend + Python CV Backend)
 
 ```bash
-pip install -r requirements.txt
+pip install -r backend/requirements.txt
 python backend/server.py
 ```
 
