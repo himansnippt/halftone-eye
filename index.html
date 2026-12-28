@@ -48,8 +48,19 @@
 
         <!-- Edit Eyes HUD -->
         <div id="overlayHud" class="overlay-hud hidden">
-          <span>Drag rings onto irises · Scroll/pinch to resize</span>
-          <button id="doneEditBtn" class="btn btn-primary btn-sm">Done</button>
+          <div class="hud-top">
+            <div class="hud-select">
+              <button class="chip-btn active" data-edit-eye="0">Left Eye</button>
+              <button class="chip-btn" data-edit-eye="1">Right Eye</button>
+            </div>
+            <button id="doneEditBtn" class="btn btn-primary btn-sm">Done</button>
+          </div>
+          <div class="hud-sliders">
+            <label class="hud-slider"><span>Iris</span><input id="eyeRadiusSlider" type="range" min="22" max="115" value="60" /></label>
+            <label class="hud-slider"><span>Width</span><input id="eyeWidthSlider" type="range" min="60" max="240" value="140" /></label>
+            <label class="hud-slider"><span>Height</span><input id="eyeHeightSlider" type="range" min="24" max="105" value="55" /></label>
+          </div>
+          <div class="hud-hint">Drag the cyan/red ring onto the eye center</div>
         </div>
 
         <!-- Recording Badge -->

@@ -70,6 +70,10 @@ const rotateBtn = document.getElementById("rotateBtn");
 const editEyesBtn = document.getElementById("editEyesBtn");
 const doneEditBtn = document.getElementById("doneEditBtn");
 const overlayHud = document.getElementById("overlayHud");
+const eyeRadiusSlider = document.getElementById("eyeRadiusSlider");
+const eyeWidthSlider = document.getElementById("eyeWidthSlider");
+const eyeHeightSlider = document.getElementById("eyeHeightSlider");
+let selectedEditEye = 0;
 const detectStatus = document.getElementById("detectStatus");
 
 const modeGrid = document.getElementById("modeGrid");
@@ -794,12 +798,17 @@ function composeFrame(tSec) {
     compCtx.fillStyle = sg;
     compCtx.fillRect(minX - 6, eye.cy - eye.halfH * 1.6, maxX - minX + 12, eye.halfH * 3.2);
 
-    const irisR = eye.r;
+    // Clip iris safely to the eye aperture radius (prevents grabbing eyelid/brow skin -> no double eye)
+    const irisR = Math.min(eye.r, eye.halfH * 1.18);
     compCtx.save();
     compCtx.beginPath();
     compCtx.arc(eye.cx + dx, eye.cy + dy, irisR, 0, Math.PI * 2);
     compCtx.clip();
-    compCtx.drawImage(baseGrayCanvas, eye.cx - irisR - 4, eye.cy - irisR - 4, (irisR + 4) * 2, (irisR + 4) * 2, eye.cx + dx - irisR - 4, eye.cy + dy - irisR - 4, (irisR + 4) * 2, (irisR + 4) * 2);
+    compCtx.drawImage(
+      baseGrayCanvas,
+      eye.cx - irisR, eye.cy - irisR, irisR * 2, irisR * 2,
+      eye.cx + dx - irisR, eye.cy + dy - irisR, irisR * 2, irisR * 2
+    );
     compCtx.restore();
 
     const topShad = compCtx.createLinearGradient(eye.cx, eye.cy - eye.halfH * 1.1, eye.cx, eye.cy - eye.halfH * 0.15);
@@ -1074,23 +1083,28 @@ function renderOutput(nowMs) {
     ctx.restore();
   }
 
-  // Manual eye alignment rings
+  // Manual eye alignment rings (show FULL brightness original photo clearly while aligning)
   if (state.editingEyes) {
     ctx.save();
-    ctx.globalAlpha = 0.7;
-    ctx.drawImage(baseGrayCanvas, 0, 0, WORK_W, WORK_H, rect.dx, rect.dy, rect.dw, rect.dh);
+    ctx.globalAlpha = 0.92;
+    ctx.drawImage(sourceCanvas, 0, 0, WORK_W, WORK_H, rect.dx, rect.dy, rect.dw, rect.dh);
     ctx.restore();
     const scaleX = rect.dw / WORK_W, scaleY = rect.dh / WORK_H;
     state.eyes.forEach((eye, idx) => {
+      const isActive = idx === selectedEditEye;
       const ex = rect.dx + eye.cx * scaleX, ey = rect.dy + eye.cy * scaleY;
       ctx.save();
       ctx.translate(ex, ey); ctx.rotate(eye.tilt);
-      ctx.strokeStyle = "#48e5ff"; ctx.lineWidth = 2;
+      ctx.strokeStyle = isActive ? "#48e5ff" : "rgba(72,229,255,0.45)";
+      ctx.lineWidth = isActive ? 2.5 : 1.5;
       ctx.beginPath(); ctx.ellipse(0, 0, eye.halfW * scaleX, eye.halfH * scaleY, 0, 0, Math.PI * 2); ctx.stroke();
-      ctx.strokeStyle = "#ff4f5e"; ctx.lineWidth = 2.5;
+      ctx.strokeStyle = isActive ? "#ff4f5e" : "rgba(255,79,94,0.5)";
+      ctx.lineWidth = isActive ? 3 : 1.8;
       ctx.beginPath(); ctx.arc(0, 0, eye.r * scaleX, 0, Math.PI * 2); ctx.stroke();
-      ctx.fillStyle = "#fff"; ctx.font = "bold 12px sans-serif";
-      ctx.fillText(idx === 0 ? "L" : "R", -4, -eye.r * scaleY - 8);
+      ctx.fillStyle = isActive ? "#ff4f5e" : "rgba(255,79,94,0.6)";
+      ctx.beginPath(); ctx.arc(0, 0, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#fff"; ctx.font = "bold 13px sans-serif";
+      ctx.fillText(idx === 0 ? "L" : "R", -4, -eye.halfH * scaleY - 8);
       ctx.restore();
     });
   }
@@ -1127,11 +1141,15 @@ window.addEventListener("pointermove", (e) => {
   if (state.editingEyes && dragIdx >= 0) {
     const pt = canvasToWork(e);
     const eye = state.eyes[dragIdx];
+    selectedEditEye = dragIdx;
     const dx = Math.max(60, Math.min(WORK_W - 60, pt.x)) - eye.cx;
     const dy = Math.max(60, Math.min(WORK_H - 60, pt.y)) - eye.cy;
     eye.cx += dx; eye.cy += dy;
-    if (eye.upperPts) eye.upperPts.forEach((p) => { p.x += dx; p.y += dy; });
-    if (eye.lowerPts) eye.lowerPts.forEach((p) => { p.x += dx; p.y += dy; });
+    eye.offsetX = 0;
+    const c = buildDefaultContours(eye);
+    eye.upperPts = c.upper;
+    eye.lowerPts = c.lower;
+    syncEyeSliders();
   }
 });
 window.addEventListener("pointerup", () => {
@@ -1489,8 +1507,54 @@ fileInput.addEventListener("change", (e) => { const f = e.target.files[0]; if (f
 webcamBtn.addEventListener("click", toggleWebcam);
 sampleBtn.addEventListener("click", loadSampleEyes);
 rotateBtn.addEventListener("click", rotateSource90);
-editEyesBtn.addEventListener("click", () => { state.editingEyes = !state.editingEyes; overlayHud.classList.toggle("hidden", !state.editingEyes); });
-doneEditBtn.addEventListener("click", () => { state.editingEyes = false; overlayHud.classList.add("hidden"); rebuildBaseGray(); });
+function syncEyeSliders() {
+  const eye = state.eyes[selectedEditEye];
+  if (!eye) return;
+  eyeRadiusSlider.value = Math.round(eye.r);
+  eyeWidthSlider.value = Math.round(eye.halfW);
+  eyeHeightSlider.value = Math.round(eye.halfH);
+  document.querySelectorAll("[data-edit-eye]").forEach((b) => b.classList.toggle("active", Number(b.dataset.editEye) === selectedEditEye));
+}
+
+function rebuildSelectedEyeContours() {
+  const eye = state.eyes[selectedEditEye];
+  if (!eye) return;
+  const c = buildDefaultContours(eye);
+  eye.upperPts = c.upper;
+  eye.lowerPts = c.lower;
+  eye.shiftX = Math.max(20, eye.halfW * 0.34);
+  eye.shiftY = Math.max(8, eye.halfH * 0.24);
+  eye.offsetX = 0;
+}
+
+document.querySelectorAll("[data-edit-eye]").forEach((btn) => {
+  btn.addEventListener("click", () => {
+    selectedEditEye = Number(btn.dataset.editEye);
+    syncEyeSliders();
+  });
+});
+eyeRadiusSlider.addEventListener("input", () => {
+  state.eyes[selectedEditEye].r = Number(eyeRadiusSlider.value);
+});
+eyeWidthSlider.addEventListener("input", () => {
+  state.eyes[selectedEditEye].halfW = Number(eyeWidthSlider.value);
+  rebuildSelectedEyeContours();
+});
+eyeHeightSlider.addEventListener("input", () => {
+  state.eyes[selectedEditEye].halfH = Number(eyeHeightSlider.value);
+  rebuildSelectedEyeContours();
+});
+
+editEyesBtn.addEventListener("click", () => {
+  state.editingEyes = !state.editingEyes;
+  overlayHud.classList.toggle("hidden", !state.editingEyes);
+  if (state.editingEyes) syncEyeSliders();
+});
+doneEditBtn.addEventListener("click", () => {
+  state.editingEyes = false;
+  overlayHud.classList.add("hidden");
+  rebuildBaseGray();
+});
 
 modeGrid.addEventListener("click", (e) => {
   const btn = e.target.closest(".seg-btn"); if (!btn) return;

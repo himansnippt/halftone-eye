@@ -578,19 +578,52 @@ input[type="range"]::-webkit-slider-thumb {
 /* HUDs & Footer */
 .overlay-hud {
   position: absolute;
-  top: 12px;
+  bottom: 12px;
   left: 50%;
   transform: translateX(-50%);
-  background: rgba(12, 13, 18, 0.9);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  backdrop-filter: blur(10px);
-  border-radius: 999px;
-  padding: 6px 8px 6px 14px;
+  width: min(94%, 430px);
+  background: rgba(12, 13, 18, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  backdrop-filter: blur(12px);
+  border-radius: 14px;
+  padding: 10px 12px;
   display: flex;
-  align-items: center;
-  gap: 12px;
+  flex-direction: column;
+  gap: 8px;
   font-size: 11.5px;
-  white-space: nowrap;
+  z-index: 10;
+}
+
+.hud-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.hud-select {
+  display: flex;
+  gap: 6px;
+}
+
+.hud-sliders {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+}
+
+.hud-slider {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 10.5px;
+  color: #c9cbd4;
+}
+
+.hud-hint {
+  text-align: center;
+  font-size: 10.5px;
+  color: var(--muted);
 }
 
 .record-badge {
