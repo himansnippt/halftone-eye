@@ -1,6 +1,8 @@
 {
   "version": 2,
-  "name": "halftone-eyes-studio",
+  "framework": null,
+  "buildCommand": "",
+  "outputDirectory": ".",
   "headers": [
     {
       "source": "/(.*)",
