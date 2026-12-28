@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Halftone Eyes Studio — Photo &amp; Webcam to Living Dots &amp; ASCII</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Mobile Header -->
+    <header class="mobile-header">
+      <div class="brand-compact">
+        <div class="brand-dot sm"></div>
+        <span class="brand-name">Halftone Eyes</span>
+      </div>
+      <div class="aspect-mini">
+        <button class="chip-btn active" data-aspect="16:9">16:9</button>
+        <button class="chip-btn" data-aspect="9:16">9:16</button>
+      </div>
+    </header>
+
+    <!-- Main Stage -->
+    <main class="stage">
+      <div class="stage-topbar">
+        <div class="aspect-group">
+          <button class="chip-btn active" data-aspect="16:9" title="Landscape 16:9">16:9 Wide</button>
+          <button class="chip-btn" data-aspect="9:16" title="Vertical Reel 9:16">9:16 Reel</button>
+        </div>
+        <div class="quick-actions">
+          <button id="compareToggleBtn" class="chip-btn" title="Before / After Split Slider">Compare</button>
+          <button id="quickReplayBtn" class="chip-btn" title="Replay Stardust Intro (R)">Replay Intro</button>
+          <button id="quickBlinkBtn" class="chip-btn" title="Blink Now (B)">Blink</button>
+        </div>
+      </div>
+
+      <div id="canvasFrame" class="canvas-frame ratio-16-9">
+        <canvas id="stageCanvas" width="1184" height="666"></canvas>
+
+        <!-- Before/After Split Handle -->
+        <div id="splitOverlay" class="split-overlay hidden">
+          <div id="splitLine" class="split-line">
+            <div class="split-knob">⇆</div>
+          </div>
+          <span class="split-tag left">Original</span>
+          <span class="split-tag right">Stylized</span>
+        </div>
+
+        <!-- Edit Eyes HUD -->
+        <div id="overlayHud" class="overlay-hud hidden">
+          <span>Drag rings onto irises · Scroll/pinch to resize</span>
+          <button id="doneEditBtn" class="btn btn-primary btn-sm">Done</button>
+        </div>
+
+        <!-- Recording Badge -->
+        <div id="recordBadge" class="record-badge hidden">
+          <span class="rec-dot"></span> <span id="recLabel">REC</span> <span id="recTimer">8.0s</span>
+        </div>
+      </div>
+
+      <div class="stage-footer">
+        <span><kbd>SPACE</kbd> Next Mode · <kbd>R</kbd> Intro · <kbd>B</kbd> Blink · <kbd>M</kbd> Mouse Gaze</span>
+        <span id="fpsLabel">60 FPS</span>
+      </div>
+    </main>
+
+    <!-- Controls Sidebar -->
+    <aside class="sidebar">
+      <div class="brand-row desktop-only">
+        <div class="brand">
+          <div class="brand-dot"></div>
+          <div>
+            <h1>Halftone Eyes</h1>
+            <p class="subtitle">Photo &amp; Cam → Living Art</p>
+          </div>
+        </div>
+        <button id="resetAllBtn" class="chip-btn" title="Reset all settings to defaults">Reset</button>
+      </div>
+
+      <!-- Navigation Tabs -->
+      <nav class="tab-nav" role="tablist">
+        <button class="tab-btn active" data-tab="source" role="tab">
+          <span>Source</span>
+        </button>
+        <button class="tab-btn" data-tab="style" role="tab">
+          <span>Style</span>
+        </button>
+        <button class="tab-btn" data-tab="motion" role="tab">
+          <span>Motion</span>
+        </button>
+        <button class="tab-btn" data-tab="export" role="tab">
+          <span>Export</span>
+        </button>
+      </nav>
+
+      <!-- Tab: Source -->
+      <div class="tab-panel active" data-panel="source">
+        <div id="dropzone" class="dropzone" tabindex="0">
+          <input id="fileInput" type="file" accept="image/*" hidden />
+          <div class="dz-text">Drop a face photo or <span>browse</span></div>
+          <div class="dz-hint">100% private · Runs locally in your browser</div>
+        </div>
+
+        <div class="btn-row">
+          <button id="webcamBtn" class="btn btn-secondary">Live Webcam</button>
+          <button id="sampleBtn" class="btn btn-secondary">Sample Eyes</button>
+        </div>
+
+        <div class="btn-row">
+          <button id="rotateBtn" class="btn btn-ghost">Rotate 90°</button>
+          <button id="editEyesBtn" class="btn btn-ghost">Adjust Eyes</button>
+        </div>
+
+        <div id="detectStatus" class="status-line">Loading sample eyes…</div>
+        <div id="engineBadge" class="engine-badge">Checking Python CV engine…</div>
+        <button id="pyEnhanceBtn" class="btn btn-secondary full-width hidden" title="Runs OpenCV CLAHE + Bilateral Denoise + Unsharp Mask">
+          Enhance with Python (CLAHE)
+        </button>
+      </div>
+
+      <!-- Tab: Style -->
+      <div class="tab-panel" data-panel="style">
+        <!-- One-Click Aesthetic Presets -->
+        <div class="sub-group">
+          <div class="panel-label">One-Click Presets</div>
+          <div class="preset-grid" id="presetGrid">
+            <button class="preset-pill active" data-preset="noir">Cinema Noir</button>
+            <button class="preset-pill" data-preset="paper">Newspaper</button>
+            <button class="preset-pill" data-preset="cyber">Cyberpunk</button>
+            <button class="preset-pill" data-preset="matrix">Matrix</button>
+            <button class="preset-pill" data-preset="rose">Soft Rose</button>
+          </div>
+        </div>
+
+        <div class="divider"></div>
+
+        <div class="panel-label">Render Mode</div>
+        <div class="mode-grid" id="modeGrid">
+          <button class="seg-btn active" data-mode="halftone">Halftone</button>
+          <button class="seg-btn" data-mode="ascii">ASCII</button>
+          <button class="seg-btn" data-mode="namefill">Name-Fill</button>
+          <button class="seg-btn" data-mode="dither">Dither</button>
+        </div>
+
+        <!-- Dot Shape selector -->
+        <div id="shapeGroup" class="sub-group">
+          <div class="panel-label">Dot Shape</div>
+          <div class="shape-grid" id="shapeGrid">
+            <button class="shape-btn active" data-shape="circle" title="Circle">●</button>
+            <button class="shape-btn" data-shape="square" title="Square">■</button>
+            <button class="shape-btn" data-shape="diamond" title="Diamond">◆</button>
+            <button class="shape-btn" data-shape="heart" title="Heart">♥</button>
+            <button class="shape-btn" data-shape="star" title="Star">★</button>
+          </div>
+        </div>
+
+        <!-- Custom Text Input for Name-Fill -->
+        <div id="nameFillGroup" class="sub-group hidden">
+          <label class="field">
+            <span>Custom Word / Name / Quote</span>
+            <input id="customTextInput" type="text" class="text-input" value="DREAM" maxlength="40" placeholder="Type text to fill portrait…" />
+          </label>
+        </div>
+
+        <div class="sub-group">
+          <div class="panel-label">Color Theme</div>
+          <div class="theme-swatches" id="themeSwatches">
+            <button class="swatch active" data-theme="warm" title="Warm White" style="background:#f2efe8;"></button>
+            <button class="swatch" data-theme="pure" title="Pure White" style="background:#ffffff;"></button>
+            <button class="swatch" data-theme="amber" title="Amber CRT" style="background:#ffbe5f;"></button>
+            <button class="swatch" data-theme="matrix" title="Matrix Green" style="background:#78ff91;"></button>
+            <button class="swatch" data-theme="rose" title="Soft Rose" style="background:#ffb8c6;"></button>
+            <button class="swatch" data-theme="cyan" title="Cyber Cyan" style="background:#6ee7ff;"></button>
+            <button class="swatch" data-theme="paper" title="Cream Paper (Dark Ink)" style="background:linear-gradient(135deg,#f3ede0 50%,#181614 50%);"></button>
+          </div>
+        </div>
+
+        <!-- Dual-Color Gradient -->
+        <div class="sub-group">
+          <label class="toggle"><input id="gradientChk" type="checkbox" /> <span>Dual-Color Gradient Dots</span></label>
+          <div id="gradientPresets" class="grad-row hidden">
+            <button class="grad-chip active" data-grad="cyber" style="background:linear-gradient(90deg,#5ce1ff,#c77dff);" title="Cyan → Violet"></button>
+            <button class="grad-chip" data-grad="sunset" style="background:linear-gradient(90deg,#ff9e5e,#ff5e9e);" title="Sunset → Pink"></button>
+            <button class="grad-chip" data-grad="gold" style="background:linear-gradient(90deg,#ffe08a,#ff8c42);" title="Gold → Amber"></button>
+            <button class="grad-chip" data-grad="aurora" style="background:linear-gradient(90deg,#78ff91,#5ce1ff);" title="Mint → Cyan"></button>
+          </div>
+        </div>
+
+        <label class="field">
+          <span>Density <strong id="colsVal">192</strong></span>
+          <input id="colsSlider" type="range" min="72" max="280" step="8" value="192" />
+        </label>
+
+        <label class="field">
+          <span>Sharpness / Detail <strong id="sharpVal">1.35</strong></span>
+          <input id="sharpSlider" type="range" min="0.00" max="2.50" step="0.05" value="1.35" />
+        </label>
+
+        <label class="field">
+          <span>Brightness / Shadow Lift <strong id="gammaVal">0.80</strong></span>
+          <input id="gammaSlider" type="range" min="0.45" max="1.35" step="0.05" value="0.80" />
+        </label>
+
+        <label class="field">
+          <span>Contrast <strong id="contrastVal">1.15</strong></span>
+          <input id="contrastSlider" type="range" min="0.70" max="1.80" step="0.05" value="1.15" />
+        </label>
+
+        <label class="toggle"><input id="scanlinesChk" type="checkbox" /> <span>CRT Scanlines Overlay</span></label>
+
+        <!-- Floating Caption / Watermark -->
+        <div class="divider"></div>
+        <label class="field">
+          <span>Caption / @Watermark (Optional)</span>
+          <input id="captionInput" type="text" class="text-input" maxlength="60" placeholder="e.g. eyes never lie  ·  @yourhandle" />
+        </label>
+      </div>
+
+      <!-- Tab: Motion -->
+      <div class="tab-panel" data-panel="motion">
+        <div class="toggle-list">
+          <label class="toggle"><input id="mouseFollowChk" type="checkbox" /> <span>Follow Mouse / Touch Gaze</span></label>
+          <label class="toggle"><input id="headMotionChk" type="checkbox" checked /> <span>2.5D Head Sway &amp; Tilt</span></label>
+          <label class="toggle"><input id="hairStrandsChk" type="checkbox" checked /> <span>Delicate Wind Hair Strands</span></label>
+        </div>
+
+        <div class="divider"></div>
+
+        <label class="field">
+          <span>Gaze Speed <strong id="speedVal">1.0×</strong></span>
+          <input id="speedSlider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </label>
+
+        <label class="field">
+          <span>Blink Rate <strong id="blinkRateVal">Normal</strong></span>
+          <input id="blinkRateSlider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" />
+        </label>
+
+        <div class="btn-row">
+          <button id="replayIntroBtn" class="btn btn-secondary">Replay Intro</button>
+          <button id="blinkBtn" class="btn btn-ghost">Blink Now</button>
+        </div>
+        <p class="tip-box">
+          Tip: Add a short quote under <strong>Style → Caption</strong> and switch to <strong>9:16 Reel</strong> mode for ready-to-post Reels &amp; TikToks!
+        </p>
+      </div>
+
+      <!-- Tab: Export -->
+      <div class="tab-panel" data-panel="export">
+        <div class="sub-group">
+          <div class="panel-label">Recording Duration</div>
+          <div class="dur-grid" id="durGrid">
+            <button class="chip-btn" data-dur="4">4s</button>
+            <button class="chip-btn" data-dur="6">6s</button>
+            <button class="chip-btn active" data-dur="8">8s</button>
+            <button class="chip-btn" data-dur="12">12s</button>
+          </div>
+        </div>
+
+        <button id="recordVideoBtn" class="btn btn-primary full-width">Record Video (MP4 / WebM)</button>
+        <button id="pyRenderMp4Btn" class="btn btn-secondary full-width hidden" title="Renders crisp OpenCV MP4 via Python backend">
+          Render Studio MP4 (Python CV)
+        </button>
+        <button id="exportGifBtn" class="btn btn-secondary full-width">Export Animated GIF</button>
+
+        <div class="btn-row">
+          <button id="exportPngBtn" class="btn btn-secondary">Save PNG</button>
+          <button id="shareUrlBtn" class="btn btn-secondary">Preset Link</button>
+        </div>
+        <div class="divider"></div>
+        <div class="panel-label">Developer Code Export</div>
+        <button id="exportHtmlBtn" class="btn btn-secondary full-width">Export Standalone HTML</button>
+        <button id="exportPyBtn" class="btn btn-ghost full-width">Export Python Script (.py)</button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Code Export Modal -->
+  <div id="codeModal" class="modal hidden" role="dialog" aria-modal="true">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h2 id="modalTitle">Export Code</h2>
+        <button id="closeModalBtn" class="btn-icon" aria-label="Close">✕</button>
+      </div>
+      <p id="modalDesc" class="modal-desc"></p>
+      <textarea id="codeOutput" readonly spellcheck="false"></textarea>
+      <div class="modal-actions">
+        <button id="copyCodeBtn" class="btn btn-secondary">Copy Code</button>
+        <button id="downloadCodeBtn" class="btn btn-primary">Download File</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
